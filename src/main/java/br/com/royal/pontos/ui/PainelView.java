@@ -29,11 +29,14 @@ public class PainelView extends StackPane {
     private final TableView<Movimento> tabela = Tabelas.movimentos(true);
 
     public PainelView() {
+        VBox kpiVencer = kpi(Icones.RELOGIO, "ouro", "A vencer em 7 dias", kVencer, kVencerExtra);
+        kpiVencer.setStyle("-fx-cursor: hand;");
+        kpiVencer.setOnMouseClicked(e -> AvisosDialog.abrir(this::carregar));
         HBox kpis = new HBox(18,
                 kpi(Icones.PESSOAS, "azul", "Clientes no programa", kClientes, kClientesExtra),
                 kpi(Icones.TENDENCIA, "roxo", "Pontos emitidos no mês", kEmitidos, kEmitidosExtra),
                 kpi(Icones.PRESENTE, "verde", "Pontos resgatados no mês", kResgatados, kResgatadosExtra),
-                kpi(Icones.RELOGIO, "ouro", "A vencer em 7 dias", kVencer, kVencerExtra));
+                kpiVencer);
 
         NumberAxis x = new NumberAxis(0, 29, 7);
         x.setMinorTickVisible(false);
@@ -82,7 +85,8 @@ public class PainelView extends StackPane {
     private void carregar() {
         Ui.async(() -> {
             PontosService.processarExpiracoes();
-            return new Object[]{PainelService.carregar(), PontosService.ultimos(25)};
+            int avisar = br.com.royal.pontos.service.AvisoVencimento.ativo() ? br.com.royal.pontos.service.AvisoVencimento.pendentes().size() : 0;
+            return new Object[]{PainelService.carregar(), PontosService.ultimos(25), avisar};
         }, r -> {
             PainelService.Resumo s = (PainelService.Resumo) r[0];
             @SuppressWarnings("unchecked") List<Movimento> movs = (List<Movimento>) r[1];
@@ -93,8 +97,10 @@ public class PainelView extends StackPane {
             kResgatados.setText(Formatos.numero(s.resgatadosMes()));
             kResgatadosExtra.setText(Formatos.numero(s.emCirculacao()) + " pts disponíveis com clientes");
             kVencer.setText(Formatos.numero(s.aVencer7()));
-            kVencerExtra.setText(s.aVencer7() > 0 ? "Avise os clientes! 📲" : "Nenhum ponto vencendo");
-            kVencerExtra.setStyle(s.aVencer7() > 0 ? "-fx-text-fill: #C27C00;" : "");
+            int avisar = (Integer) r[2];
+            kVencerExtra.setText(avisar > 0 ? avisar + " cliente(s) para avisar no WhatsApp — clique aqui 📲"
+                    : (s.aVencer7() > 0 ? "Clientes já avisados ✔" : "Nenhum ponto vencendo"));
+            kVencerExtra.setStyle(avisar > 0 ? "-fx-text-fill: #C27C00; -fx-font-weight: bold;" : "");
 
             sEmitidos.getData().clear();
             sResgatados.getData().clear();

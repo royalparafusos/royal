@@ -180,7 +180,8 @@ public class ConfiguracoesView extends StackPane {
         HBox barraSalvar = new HBox(salvar);
         barraSalvar.setAlignment(Pos.CENTER_RIGHT);
 
-        VBox pagina = new VBox(20, linha1, cardLoja, barraSalvar, cardUsuarios, cardBanco, cardBackup, cardAtualiz);
+        VBox cardAvisos = cardAvisos();
+        VBox pagina = new VBox(20, linha1, cardLoja, barraSalvar, cardAvisos, cardUsuarios, cardBanco, cardBackup, cardAtualiz);
         pagina.getStyleClass().add("pagina");
         getChildren().add(Ui.rolagem(pagina));
         atualizarExemplo();
@@ -278,5 +279,89 @@ public class ConfiguracoesView extends StackPane {
             Ui.toast("Usuário salvo");
             carregarUsuarios();
         }
+    }
+
+    /** Aviso de vencimento dos pontos por WhatsApp (X dias antes). */
+    private VBox cardAvisos() {
+        CheckBox ativo = new CheckBox("Avisar o cliente pelo WhatsApp antes de os pontos vencerem");
+        ativo.setSelected(br.com.royal.pontos.service.AvisoVencimento.ativo());
+        TextField dias = Ui.campoNumero("15", false);
+        dias.setText(String.valueOf(br.com.royal.pontos.service.AvisoVencimento.dias()));
+        dias.setPrefWidth(120);
+
+        ToggleGroup g = new ToggleGroup();
+        RadioButton manual = new RadioButton("Pelo WhatsApp da loja — o programa abre a conversa com a mensagem pronta e você só aperta enviar (grátis)");
+        RadioButton api = new RadioButton("Automático — envio sozinho pela API oficial do WhatsApp (Meta, pago por mensagem)");
+        manual.setToggleGroup(g);
+        api.setToggleGroup(g);
+        manual.setWrapText(true);
+        api.setWrapText(true);
+        (br.com.royal.pontos.service.AvisoVencimento.modoApi() ? api : manual).setSelected(true);
+
+        TextArea texto = new TextArea(Config.get(br.com.royal.pontos.service.AvisoVencimento.TEXTO).isBlank()
+                ? br.com.royal.pontos.service.AvisoVencimento.TEXTO_PADRAO : Config.get(br.com.royal.pontos.service.AvisoVencimento.TEXTO));
+        texto.setWrapText(true);
+        texto.setPrefRowCount(8);
+        Label dicaTexto = Ui.label("Use {nome}, {pontos}, {data} e {link} — o programa troca pelos dados de cada cliente.", "texto-suave");
+        VBox caixaTexto = new VBox(6, Ui.campo("Mensagem", texto), dicaTexto);
+        caixaTexto.visibleProperty().bind(manual.selectedProperty());
+        caixaTexto.managedProperty().bind(manual.selectedProperty());
+
+        PasswordField token = new PasswordField();
+        token.setPromptText("Token de acesso permanente (usuário do sistema)");
+        token.setText(Config.get(br.com.royal.pontos.service.AvisoVencimento.WA_TOKEN));
+        TextField numeroId = Ui.campoTexto("ID do número de telefone (Phone number ID)");
+        numeroId.setText(Config.get(br.com.royal.pontos.service.AvisoVencimento.WA_NUMERO_ID));
+        TextField modelo = Ui.campoTexto("Nome do modelo aprovado (ex.: aviso_vencimento_pontos)");
+        modelo.setText(Config.get(br.com.royal.pontos.service.AvisoVencimento.WA_MODELO));
+        TextField idioma = Ui.campoTexto("pt_BR");
+        idioma.setText(Config.get(br.com.royal.pontos.service.AvisoVencimento.WA_IDIOMA).isBlank() ? "pt_BR"
+                : Config.get(br.com.royal.pontos.service.AvisoVencimento.WA_IDIOMA));
+        Label dicaApi = Ui.label("O modelo precisa ter 3 variáveis: {{1}} nome, {{2}} pontos e {{3}} data do vencimento. "
+                + "Os avisos saem sozinhos ao abrir o programa e no botão Atualizar.", "texto-suave");
+        dicaApi.setWrapText(true);
+        GridPane gApi = new GridPane();
+        gApi.setHgap(14);
+        gApi.setVgap(12);
+        gApi.add(Ui.campo("Token", token), 0, 0, 2, 1);
+        gApi.add(Ui.campo("ID do número", numeroId), 0, 1);
+        gApi.add(Ui.campo("Modelo de mensagem", modelo), 1, 1);
+        gApi.add(Ui.campo("Idioma do modelo", idioma), 0, 2);
+        ColumnConstraints cc = new ColumnConstraints();
+        cc.setPercentWidth(50);
+        gApi.getColumnConstraints().addAll(cc, cc);
+        VBox caixaApi = new VBox(8, gApi, dicaApi);
+        caixaApi.visibleProperty().bind(api.selectedProperty());
+        caixaApi.managedProperty().bind(api.selectedProperty());
+
+        Button ver = Ui.botao("Ver clientes para avisar", "btn-secundario", Icones.CHAT);
+        ver.setOnAction(e -> AvisosDialog.abrir(null));
+        Button salvarAvisos = Ui.botao("Salvar avisos", "btn-primario", Icones.CHECK);
+        salvarAvisos.setOnAction(e -> {
+            int d;
+            try { d = Integer.parseInt(dias.getText().trim()); } catch (NumberFormatException ex) { Ui.erro("Informe quantos dias antes avisar."); return; }
+            if (d < 1 || d > 60) { Ui.erro("Use entre 1 e 60 dias."); return; }
+            if (api.isSelected() && (token.getText().isBlank() || numeroId.getText().isBlank() || modelo.getText().isBlank())) {
+                Ui.erro("Para o envio automático, preencha o token, o ID do número e o nome do modelo.");
+                return;
+            }
+            java.util.Map<String, String> v = new java.util.LinkedHashMap<>();
+            v.put(br.com.royal.pontos.service.AvisoVencimento.ATIVO, String.valueOf(ativo.isSelected()));
+            v.put(br.com.royal.pontos.service.AvisoVencimento.DIAS, String.valueOf(d));
+            v.put(br.com.royal.pontos.service.AvisoVencimento.MODO, api.isSelected() ? "API" : "MANUAL");
+            v.put(br.com.royal.pontos.service.AvisoVencimento.TEXTO, texto.getText());
+            v.put(br.com.royal.pontos.service.AvisoVencimento.WA_TOKEN, token.getText().trim());
+            v.put(br.com.royal.pontos.service.AvisoVencimento.WA_NUMERO_ID, numeroId.getText().trim());
+            v.put(br.com.royal.pontos.service.AvisoVencimento.WA_MODELO, modelo.getText().trim());
+            v.put(br.com.royal.pontos.service.AvisoVencimento.WA_IDIOMA, idioma.getText().trim());
+            salvarAvisos.setDisable(true);
+            Ui.async(() -> { Config.setVarios(v); return true; }, ok -> Ui.toast("Avisos de vencimento salvos"), () -> salvarAvisos.setDisable(false));
+        });
+
+        HBox linhaDias = new HBox(18, Ui.campo("Avisar quantos dias antes do vencimento", dias));
+        VBox opcoes = new VBox(10, linhaDias, manual, api, caixaTexto, caixaApi, new HBox(10, ver, Ui.espaco(), salvarAvisos));
+        opcoes.disableProperty().bind(ativo.selectedProperty().not());
+        return Ui.cardTitulo("Aviso de vencimento pelo WhatsApp",
+                "Cada cliente é avisado uma vez por vencimento, mesmo com vários computadores", ativo, opcoes);
     }
 }

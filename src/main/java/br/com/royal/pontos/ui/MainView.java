@@ -105,6 +105,7 @@ public class MainView extends BorderPane {
         setCenter(centro);
         ir(Tela.PAINEL);
         importarBlingAutomatico();
+        avisosVencimento(false);
         verificarAtualizacao(false);
         fazerBackup(false);
         Ui.async(br.com.royal.pontos.service.FotosPremios::aplicar,
@@ -159,7 +160,23 @@ public class MainView extends BorderPane {
             Ui.toast(n > 0 ? "Atualizado — fotos novas em " + n + " prêmio(s)" : "Dados atualizados");
         });
         importarBlingAutomatico(true);
+        avisosVencimento(true);
         verificarAtualizacao(false);
+    }
+
+    /** Avisos de vencimento: envia sozinho (API) ou lembra quantos clientes avisar (WhatsApp da loja). */
+    private void avisosVencimento(boolean manualmente) {
+        if (!br.com.royal.pontos.service.AvisoVencimento.ativo()) return;
+        if (br.com.royal.pontos.service.AvisoVencimento.modoApi()) {
+            Ui.async(br.com.royal.pontos.service.AvisoVencimento::enviarAutomatico, r -> {
+                if (r.enviados() > 0) Ui.toast("WhatsApp: " + r.enviados() + " aviso(s) de vencimento enviados automaticamente");
+                if (r.falhas() > 0) Ui.toastErro("WhatsApp: " + r.falhas() + " aviso(s) não foram enviados. " + r.ultimoErro());
+            });
+        } else {
+            Ui.async(() -> br.com.royal.pontos.service.AvisoVencimento.pendentes().size(), n -> {
+                if (n > 0) Ui.toast(n + " cliente(s) com pontos vencendo para avisar no WhatsApp — veja no Painel (card \"A vencer\")");
+            });
+        }
     }
 
     private void recarregarTela() {
