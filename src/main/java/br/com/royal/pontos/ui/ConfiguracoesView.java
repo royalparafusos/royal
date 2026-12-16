@@ -181,7 +181,8 @@ public class ConfiguracoesView extends StackPane {
         barraSalvar.setAlignment(Pos.CENTER_RIGHT);
 
         VBox cardAvisos = cardAvisos();
-        VBox pagina = new VBox(20, linha1, cardLoja, barraSalvar, cardAvisos, cardUsuarios, cardBanco, cardBackup, cardAtualiz);
+        VBox cardGrok = cardGrok();
+        VBox pagina = new VBox(20, linha1, cardLoja, barraSalvar, cardAvisos, cardGrok, cardUsuarios, cardBanco, cardBackup, cardAtualiz);
         pagina.getStyleClass().add("pagina");
         getChildren().add(Ui.rolagem(pagina));
         atualizarExemplo();
@@ -363,5 +364,49 @@ public class ConfiguracoesView extends StackPane {
         opcoes.disableProperty().bind(ativo.selectedProperty().not());
         return Ui.cardTitulo("Aviso de vencimento pelo WhatsApp",
                 "Cada cliente é avisado uma vez por vencimento, mesmo com vários computadores", ativo, opcoes);
+    }
+
+    /** Grok (xAI): escreve as mensagens de pós-venda. */
+    private VBox cardGrok() {
+        PasswordField chave = new PasswordField();
+        chave.setPromptText("Chave da API do Grok (começa com xai-)");
+        chave.setText(Config.get(br.com.royal.pontos.service.PosVenda.GROK_CHAVE));
+        TextField modelo = Ui.campoTexto(br.com.royal.pontos.service.PosVenda.MODELO_PADRAO);
+        String m = Config.get(br.com.royal.pontos.service.PosVenda.GROK_MODELO);
+        modelo.setText(m.isBlank() ? br.com.royal.pontos.service.PosVenda.MODELO_PADRAO : m);
+        Label dica = Ui.label("Crie a chave em console.x.ai › API Keys (o uso é pago por créditos na conta xAI). "
+                + "Sem chave, o pós-venda usa uma mensagem padrão.", "texto-suave");
+        dica.setWrapText(true);
+        Label resultado = Ui.label("", "texto-suave");
+        resultado.setWrapText(true);
+        Button testar = Ui.botao("Testar", "btn-secundario", Icones.SYNC);
+        Button salvar = Ui.botao("Salvar Grok", "btn-primario", Icones.CHECK);
+        Runnable gravar = () -> Config.setVarios(java.util.Map.of(
+                br.com.royal.pontos.service.PosVenda.GROK_CHAVE, chave.getText().trim(),
+                br.com.royal.pontos.service.PosVenda.GROK_MODELO, modelo.getText().trim()));
+        salvar.setOnAction(e -> {
+            salvar.setDisable(true);
+            Ui.async(() -> { gravar.run(); return true; }, ok -> Ui.toast("Grok salvo"), () -> salvar.setDisable(false));
+        });
+        testar.setOnAction(e -> {
+            if (chave.getText().isBlank()) { Ui.erro("Cole a chave do Grok primeiro."); return; }
+            testar.setDisable(true);
+            resultado.setText("Testando...");
+            Ui.async(() -> { gravar.run(); try { return "✔ Funcionou! Exemplo:\n\n" + br.com.royal.pontos.service.PosVenda.testar(); }
+                    catch (Exception ex) { return "✖ Não funcionou: " + ex.getMessage(); } },
+                    t -> resultado.setText(t), () -> testar.setDisable(false));
+        });
+        GridPane g = new GridPane();
+        g.setHgap(14);
+        g.setVgap(12);
+        g.add(Ui.campo("Chave da API", chave), 0, 0);
+        g.add(Ui.campo("Modelo", modelo), 1, 0);
+        ColumnConstraints c1 = new ColumnConstraints();
+        c1.setPercentWidth(65);
+        ColumnConstraints c2 = new ColumnConstraints();
+        c2.setPercentWidth(35);
+        g.getColumnConstraints().addAll(c1, c2);
+        return Ui.cardTitulo("Grok — mensagens de pós-venda", "Inteligência artificial que escreve a mensagem em cima do que o cliente mais compra",
+                g, dica, new HBox(10, testar, Ui.espaco(), salvar), resultado);
     }
 }

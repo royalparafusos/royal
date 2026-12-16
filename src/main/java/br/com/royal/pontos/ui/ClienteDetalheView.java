@@ -51,7 +51,9 @@ public class ClienteDetalheView extends VBox {
         editar.setOnAction(e -> { if (ClienteDialog.abrir(c, null) != null) carregar(); });
         Button whats = Ui.botao("Enviar saldo no WhatsApp", "btn-verde", Icones.CHAT);
         whats.setOnAction(e -> Ui.abrirWhatsApp(c.telefone(), mensagemSaldo(c, aVencer, proxima)));
-        HBox acoes = new HBox(10, editar, whats);
+        Button posVenda = Ui.botao("Pós-venda no WhatsApp", "btn-verde", Icones.CHAT);
+        posVenda.setOnAction(e -> PosVendaDialog.abrir(c));
+        HBox acoes = new HBox(10, editar, whats, posVenda);
         if (Sessao.isAdmin()) {
             Button ajuste = Ui.botao("Ajustar pontos", "btn-secundario", Icones.TAG);
             ajuste.setOnAction(e -> ajustar(c));

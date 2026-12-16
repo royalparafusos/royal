@@ -176,6 +176,9 @@ public final class BlingService {
                 }
                 creditados++;
                 pontos += pts;
+                try { ComprasCliente.salvarPedido(alvo.id(), idPedido); } catch (Exception ex) {
+                    log.accept("  (não foi possível ler os produtos do pedido " + numero + ": " + ex.getMessage() + ")");
+                }
                 log.accept("  ✓ Pedido " + numero + " · " + alvo.nome() + " · " + Formatos.moeda(total) + " → " + Formatos.pontos(pts));
             }
             if (dados.size() < 100) break;
@@ -228,6 +231,29 @@ public final class BlingService {
             if (dados.size() < 100) break;
         }
         return r;
+    }
+
+    // ------------------------------------------------------------------ usado pelo pós-venda
+
+    /** GET na API do Bling (com o token da loja). */
+    public static JsonObject api(String caminho) { return get(caminho); }
+    public static String texto(JsonObject o, String campo) { return str(o, campo); }
+    public static BigDecimal decimal(JsonObject o, String campo) {
+        try { return new BigDecimal(str(o, campo)); } catch (Exception e) { return BigDecimal.ZERO; }
+    }
+    public static LocalDate dataDe(JsonObject o, String campo) { return parseData(str(o, campo), LocalDate.now()); }
+
+    /** id do contato no Bling a partir do CPF (ou null). */
+    public static String contatoPorCpf(String cpf) {
+        String d = Formatos.digitos(cpf);
+        if (d.length() != 11) return null;
+        JsonArray a = arr(get("contatos?pagina=1&limite=5&numeroDocumento=" + d), "data");
+        for (JsonElement e : a) {
+            JsonObject c = e.getAsJsonObject();
+            String doc = Formatos.digitos(str(c, "numeroDocumento"));
+            if (doc.isEmpty() || doc.equals(d)) return str(c, "id");
+        }
+        return null;
     }
 
     // ------------------------------------------------------------------ JSON helpers
